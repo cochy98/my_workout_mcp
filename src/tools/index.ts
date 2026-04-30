@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { McpToolResult } from "../types.js";
 
+import * as login from "./login.js";
 import * as getAthleteWorkouts from "./get-athlete-workouts.js";
 import * as getMyWorkouts from "./get-my-workouts.js";
 import * as getWorkoutDetails from "./get-workout-details.js";
@@ -13,6 +14,11 @@ export interface ToolDefinition {
 }
 
 export const TOOLS: ToolDefinition[] = [
+  {
+    ...login.definition,
+    schema: login.schema,
+    handler: login.handler as ToolDefinition["handler"],
+  },
   {
     ...getAthleteWorkouts.definition,
     schema: getAthleteWorkouts.schema,

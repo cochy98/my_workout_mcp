@@ -6,15 +6,19 @@ import { TOOLS } from "./tools/index.js";
 config();
 
 function validateEnv(): void {
-  const required = ["LARAVEL_API_BASE_URL", "LARAVEL_API_KEY"];
-  const missing = required.filter((key) => !process.env[key]);
-
-  if (missing.length > 0) {
+  if (!process.env.LARAVEL_API_BASE_URL) {
     process.stderr.write(
-      `[my-workout-mcp] Errore: variabili d'ambiente mancanti: ${missing.join(", ")}\n` +
+      `[my-workout-mcp] Errore: LARAVEL_API_BASE_URL non impostata.\n` +
         `Copia .env.example in .env e compila i valori richiesti.\n`
     );
     process.exit(1);
+  }
+
+  if (!process.env.LARAVEL_API_KEY) {
+    process.stderr.write(
+      `[my-workout-mcp] Nessun token statico trovato (LARAVEL_API_KEY). ` +
+        `Usa il tool "login" per autenticarti prima di chiamare gli altri tool.\n`
+    );
   }
 }
 

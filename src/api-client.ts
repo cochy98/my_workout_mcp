@@ -1,19 +1,36 @@
 import axios, { AxiosInstance, AxiosError } from "axios";
 import { LaravelApiResponse } from "./types.js";
 
-function createApiClient(): AxiosInstance {
-  const baseURL = process.env.LARAVEL_API_BASE_URL;
-  const token = process.env.LARAVEL_API_KEY;
+// Token corrente in memoria — viene impostato all'avvio (da env) o tramite il tool login
+let currentToken: string | null = process.env.LARAVEL_API_KEY ?? null;
 
-  return axios.create({
-    baseURL,
+export function setToken(token: string): void {
+  currentToken = token;
+}
+
+export function getToken(): string | null {
+  return currentToken;
+}
+
+function createApiClient(): AxiosInstance {
+  const instance = axios.create({
+    baseURL: process.env.LARAVEL_API_BASE_URL,
     headers: {
-      Authorization: `Bearer ${token}`,
       Accept: "application/json",
       "Content-Type": "application/json",
     },
     timeout: 15000,
   });
+
+  // Inietta il token aggiornato ad ogni richiesta
+  instance.interceptors.request.use((config) => {
+    if (currentToken) {
+      config.headers.Authorization = `Bearer ${currentToken}`;
+    }
+    return config;
+  });
+
+  return instance;
 }
 
 const client = createApiClient();
@@ -28,7 +45,7 @@ function formatApiError(error: AxiosError<LaravelApiResponse>): string {
 
   switch (status) {
     case 401:
-      return `Autenticazione fallita: token non valido o scaduto. Aggiorna LARAVEL_API_KEY nel file .env.`;
+      return `Autenticazione fallita: token non valido o scaduto. Usa il tool "login" per autenticarti.`;
     case 403:
       return `Accesso negato: l'utente autenticato non ha i permessi necessari per questa operazione. Assicurati di usare il token di un account con ruolo adeguato (coach/atleta).`;
     case 404:
@@ -45,6 +62,31 @@ function formatApiError(error: AxiosError<LaravelApiResponse>): string {
         return `Errore interno del server Laravel (HTTP ${status}).${serverMessage ? " " + serverMessage : ""} Controlla i log del backend.`;
       }
       return `Errore HTTP ${status}.${serverMessage ? " " + serverMessage : ""}`;
+  }
+}
+
+// Client senza interceptor auth — usato per endpoint pubblici (login, register)
+const publicClient = axios.create({
+  baseURL: process.env.LARAVEL_API_BASE_URL,
+  headers: {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  },
+  timeout: 15000,
+});
+
+export async function laravelPost<T = unknown>(
+  path: string,
+  body: Record<string, unknown>
+): Promise<T> {
+  try {
+    const response = await publicClient.post<LaravelApiResponse<T>>(path, body);
+    const res = response.data;
+    if (res?.data !== undefined) return res.data;
+    return res as unknown as T;
+  } catch (err) {
+    const axiosError = err as AxiosError<LaravelApiResponse>;
+    throw new Error(formatApiError(axiosError));
   }
 }
 
